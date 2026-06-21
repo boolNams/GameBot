@@ -12,104 +12,104 @@ from rustplus.utils import utils
 
 class RustBot(IRustPlusBot):
 
-	def __init__(self, server_info : str):
+    def __init__(self, server_info : str):
 
-		self.ai             = None
-		self.options        = CommandOptions(prefix='!')
+        self.ai             = None
+        self.options        = CommandOptions(prefix='!')
 
-		with open(server_info, 'r',encoding = 'utf-8') as file:
+        with open(server_info, 'r',encoding = 'utf-8') as file:
 
 
-			server = json.load(file)
-			self.server_details = ServerDetails(server['IP'],
-											    server['PORT'],
-												int(server['STEAM']),
-											    int(server['TOKEN']),
-											    )
+            server = json.load(file)
+            self.server_details = ServerDetails(server['IP'],
+                                                server['PORT'],
+                                                int(server['STEAM']),
+                                                int(server['TOKEN']),
+                                                )
 
-			switch = server['SWITCH']
-			self.OpenTurrets = False
-			if switch['OpenTurrets_ID']:
-				self.OpenTurrets_ID = int(switch['OpenTurrets_ID'])
-				self.OpenTurrets = True
+            switch = server['SWITCH']
+            self.OpenTurrets = False
+            if switch['OpenTurrets_ID']:
+                self.OpenTurrets_ID = int(switch['OpenTurrets_ID'])
+                self.OpenTurrets = True
 
-		self.socket = RustSocket(server_details  = self.server_details,
-						         command_options = self.options,      
-						    	 )
-			
+        self.socket = RustSocket(server_details  = self.server_details,
+                                 command_options = self.options,      
+                                 )
+            
 
-	def set_ai(self, ai):
-		
-		self.ai = ai
+    def set_ai(self, ai):
+        
+        self.ai = ai
 
-	async def open_turrets(self, isOpen : bool):
+    async def open_turrets(self, isOpen : bool):
 
-		if self.OpenTurrets:
-			await self.socket.set_entity_value(self.OpenTurrets_ID, isOpen)
-			
-			return 'Турели открыты' if isOpen else 'Турели закрыты'
+        if self.OpenTurrets:
+            await self.socket.set_entity_value(self.OpenTurrets_ID, isOpen)
+            
+            return 'Турели открыты' if isOpen else 'Турели закрыты'
 
-		else:
-			return 'Турелей нету'
+        else:
+            return 'Турелей нету'
 
-	async def search_item(self, item_name : str) -> list[dict]:
-		'''
-		item_name считаем каноническим словом
-		'''
+    async def search_item(self, item_name : str) -> list[dict]:
+        '''
+        item_name считаем каноническим словом
+        '''
 
-		str_id = grab_items.translate_stack_to_id(item_name)
+        str_id = grab_items.translate_stack_to_id(item_name)
 
-		if str_id == 'Not Found':
-			raise ValueError(f'Предмет "{item_name}" не существует')
+        if str_id == 'Not Found':
+            raise ValueError(f'Предмет "{item_name}" не существует')
 
-		buy_item_id = int(str_id)
+        buy_item_id = int(str_id)
 
-		markers = await self.socket.get_markers()
+        markers = await self.socket.get_markers()
 
-		info = []
-		for marker in markers:
-			for item_in_shop in marker.sell_orders:
-				if item_in_shop.item_id == buy_item_id:
-					find = True
-					square_tuple = utils.convert_coordinates((marker.x, marker.y), self.map_size)
+        info = []
+        for marker in markers:
+            for item_in_shop in marker.sell_orders:
+                if item_in_shop.item_id == buy_item_id:
 
-					square   = square_tuple[0] + str(square_tuple[1])					
-					stock    = item_in_shop.amount_in_stock                              
-					quantity = item_in_shop.quantity 				        				
-					cost_item= grab_items.translate_id_to_stack(item_in_shop.currency_id)	
-					cost     = item_in_shop.cost_per_item	
+                    square_tuple = utils.convert_coordinates((marker.x, marker.y), self.map_size)
 
-					if stock > 0:
+                    square   = square_tuple[0] + str(square_tuple[1])                   
+                    stock    = item_in_shop.amount_in_stock                              
+                    quantity = item_in_shop.quantity                                        
+                    cost_item= grab_items.translate_id_to_stack(item_in_shop.currency_id)   
+                    cost     = item_in_shop.cost_per_item   
+
+                    if stock > 0:
                         info.append({
                             'Количество' : str(stock),
                             'Квадрат' : str(square),
+                            'Лот' : str(quantity),
+                            'Ресурс': str(cost_item),
                             'Цена' : str(cost),
                             })
-						#info+=f'\nКоличеcтсво: {stock}, Квадрат: {square}. Цена : {quantity} за {cost} {cost_item}.'
 
         return info
 
-	async def start(self):
+    async def start(self):
 
-		#!ai 
-		@Command(self.server_details)
-		async def ai(command : ChatCommand):
+        #!ai 
+        @Command(self.server_details)
+        async def ai(command : ChatCommand):
 
-			if self.ai is None:
-				await self.socket.send_team_message('AI НЕ ПОДКЛЮЧЕН')
-				return
+            if self.ai is None:
+                raise ValueError(f'self.ai is None')
 
-			if len(command.args) == 0:
-				await self.socket.send_team_message('ai \"СООБЩЕНИЕ AI\"')
-				return
+            if len(command.args) == 0:
+                await self.socket.send_team_message('ai \"СООБЩЕНИЕ AI\"')
+                return
 
-			await self.socket.send_team_message(await self.ai.invoke(' '.join(command.args)))
-
+            await self.socket.send_team_message(await self.ai.invoke(' '.join(command.args)))
 
 
-		await self.socket.connect()
-		await self.socket.send_team_message('Бот запущен...')
 
-		self.map_size = (await self.socket.get_info()).size
+        await self.socket.connect()
+        await self.socket.send_team_message('Бот запущен...')
 
-		await self.socket.hang()
+        self.map_size = (await self.socket.get_info()).size
+
+        await self.socket.hang()
