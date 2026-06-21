@@ -20,17 +20,17 @@ class RustBot(IRustPlusBot):
 		with open(server_info, 'r',encoding = 'utf-8') as file:
 
 
-			server_info = json.load(file)
-			self.server_details = ServerDetails(server_info['IP'],
-											    server_info['PORT'],
-												int(server_info['STEAM']),
-											    int(server_info['TOKEN']),
+			server = json.load(file)
+			self.server_details = ServerDetails(server['IP'],
+											    server['PORT'],
+												int(server['STEAM']),
+											    int(server['TOKEN']),
 											    )
 
-			switch_info = server_info['SWITCH']
+			switch = server['SWITCH']
 			self.OpenTurrets = False
-			if switch_info['OpenTurrets_ID']:
-				self.OpenTurrets_ID = int(switch_info['OpenTurrets_ID'])
+			if switch['OpenTurrets_ID']:
+				self.OpenTurrets_ID = int(switch['OpenTurrets_ID'])
 				self.OpenTurrets = True
 
 		self.socket = RustSocket(server_details  = self.server_details,
@@ -52,21 +52,21 @@ class RustBot(IRustPlusBot):
 		else:
 			return 'Турелей нету'
 
-	async def search_item(self, item_name : str) -> str:
+	async def search_item(self, item_name : str) -> list[dict]:
 		'''
-		Нужно вернуть строку-информацию по этому предмету
 		item_name считаем каноническим словом
 		'''
+
 		str_id = grab_items.translate_stack_to_id(item_name)
 
 		if str_id == 'Not Found':
-			return 'Такого предмета не существует'
+			raise ValueError(f'Предмет "{item_name}" не существует')
+
 		buy_item_id = int(str_id)
 
 		markers = await self.socket.get_markers()
-		find = False
 
-		info = ''
+		info = []
 		for marker in markers:
 			for item_in_shop in marker.sell_orders:
 				if item_in_shop.item_id == buy_item_id:
@@ -80,13 +80,14 @@ class RustBot(IRustPlusBot):
 					cost     = item_in_shop.cost_per_item	
 
 					if stock > 0:
-						info+=f'\nКоличеcтсво: {stock}, Квадрат: {square}. Цена : {quantity} за {cost} {cost_item}.'
+                        info.append({
+                            'Количество' : str(stock),
+                            'Квадрат' : str(square),
+                            'Цена' : str(cost),
+                            })
+						#info+=f'\nКоличеcтсво: {stock}, Квадрат: {square}. Цена : {quantity} за {cost} {cost_item}.'
 
-
-		if find:
-			return info
-		else:
-			return 'Никто пока что такой предмет не продает'
+        return info
 
 	async def start(self):
 
